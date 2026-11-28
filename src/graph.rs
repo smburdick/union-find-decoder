@@ -60,11 +60,11 @@ impl DecodingGraph {
 }
 
 #[cfg(test)]
-mod tests {
+mod repitition_tests {
     use super::*;
 
     #[test]
-    pub fn repitition_d_5() {
+    pub fn repitition_d5_X1X2() { // zero-based indexing for qubits/edges
         const d: usize = 5;
         let mut g: DecodingGraph = DecodingGraph::repitition(d);
         let errors = [false, true, true, false, false];
@@ -73,6 +73,54 @@ mod tests {
         let correction = errors;
         let flipped = g.logical_flipped(&errors, &correction);
         assert!(!flipped);
+    }
+
+    #[test]
+    pub fn repitition_d5_X0X4() {
+        const d: usize = 5;
+        let mut g: DecodingGraph = DecodingGraph::repitition(d);
+        let errors = [true, false, false, false, true];
+        let syndrome: Vec<bool> = g.syndrome(&errors);
+        assert_eq!(syndrome, vec![true, false, false, true]);
+        let correction = errors;
+        let flipped = g.logical_flipped(&errors, &correction);
+        assert!(!flipped);
+    }
+
+    #[test]
+    pub fn repitition_d5_X0X1X2() {
+        const d: usize = 5;
+        let mut g: DecodingGraph = DecodingGraph::repitition(d);
+        let errors = [true, true, true, false, false];
+        let syndrome: Vec<bool> = g.syndrome(&errors);
+        assert_eq!(syndrome, vec![false, false, true, false]);
+        let correction = [false, false, false, true, true];
+        let flipped = g.logical_flipped(&errors, &correction);
+        assert!(flipped); // Logical error
+    }
+
+    #[test]
+    pub fn repitition_d5_X0X1X2X3X4() {
+        const d: usize = 5;
+        let mut g: DecodingGraph = DecodingGraph::repitition(d);
+        let errors = [true, true, true, true, true];
+        let syndrome: Vec<bool> = g.syndrome(&errors);
+        assert_eq!(syndrome, vec![false, false, false, false]);
+        let correction = [false, false, false, false, false];
+        let flipped = g.logical_flipped(&errors, &correction);
+        assert!(flipped); // Logical error
+    }
+
+    #[test]
+    pub fn repitition_d4_X0X1X2X3() {
+        const d: usize = 4;
+        let mut g: DecodingGraph = DecodingGraph::repitition(d);
+        let errors = [true, true, true, true];
+        let syndrome: Vec<bool> = g.syndrome(&errors);
+        assert_eq!(syndrome, vec![false, false, false]);
+        let correction = [false, false, false, false];
+        let flipped = g.logical_flipped(&errors, &correction);
+        assert!(flipped); // Logical error
     }
 
 }
