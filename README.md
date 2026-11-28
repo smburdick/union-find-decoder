@@ -10,7 +10,7 @@ The simplest error correction code, represented as:
 
 $$ \ket{0_L} = \ket{000}, \ket{1_L} = \ket{111} $$
 
-for distance 3. In general this code can detect $d - 2$ $X$ errors.
+for distance 3. In general this code can detect $ \left \lfloor \frac{d-1}{2} \right\rfloor$ $X$ errors.
 
 Each qubit is assigned to an edge of a decoding
 graph, in this case, the graph is a simple "linked list." Vertices represent the
