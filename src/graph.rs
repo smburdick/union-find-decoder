@@ -46,16 +46,17 @@ impl DecodingGraph {
     }
 
     // Returns whether the encoded qubit is the same, given the provided errors
-    // and list of corrections. Apply the logical operator against the codeword.
+    // and list of corrections. Check if the result commutes with the logical operator.
+    // Returns whether the codeword was flipped.
     pub fn logical_flipped(&self, errors: &[bool], correction: &[bool]) -> bool {
         assert_eq!(errors.len(), correction.len());
         assert_eq!(self.is_logical.len(), errors.len());
         errors
             .iter()
             .zip(correction.iter())
-            .zip(self.is_logical.iter()) // (e^c) is the resultant bit
-            .map(|((&e, &c), &l)| (e ^ c) & l) // overlap with support of logical operator
-            .fold(false, |acc, b| acc ^ b) // odd parity commutes with Z_L
+            .zip(self.is_logical.iter()) // (e^c) is the resultant bit of error correction
+            .map(|((&e, &c), &l)| (e ^ c) & l) // commute with logical operator
+            .fold(false, |acc, b| acc ^ b) // odd parity means not a codeword
     }
 }
 
@@ -64,7 +65,7 @@ mod repitition_tests {
     use super::*;
 
     #[test]
-    pub fn repitition_d5_X1X2() { // zero-based indexing for qubits/edges
+    pub fn d5_X1X2() { // zero-based indexing for qubits/edges
         const d: usize = 5;
         let mut g: DecodingGraph = DecodingGraph::repitition(d);
         let errors = [false, true, true, false, false];
@@ -76,7 +77,7 @@ mod repitition_tests {
     }
 
     #[test]
-    pub fn repitition_d5_X0X4() {
+    pub fn d5_X0X4() {
         const d: usize = 5;
         let mut g: DecodingGraph = DecodingGraph::repitition(d);
         let errors = [true, false, false, false, true];
@@ -88,7 +89,7 @@ mod repitition_tests {
     }
 
     #[test]
-    pub fn repitition_d5_X0X1X2() {
+    pub fn d5_X0X1X2() {
         const d: usize = 5;
         let mut g: DecodingGraph = DecodingGraph::repitition(d);
         let errors = [true, true, true, false, false];
@@ -100,7 +101,7 @@ mod repitition_tests {
     }
 
     #[test]
-    pub fn repitition_d5_X0X1X2X3X4() {
+    pub fn d5_X0X1X2X3X4() {
         const d: usize = 5;
         let mut g: DecodingGraph = DecodingGraph::repitition(d);
         let errors = [true, true, true, true, true];
@@ -112,7 +113,7 @@ mod repitition_tests {
     }
 
     #[test]
-    pub fn repitition_d4_X0X1X2X3() {
+    pub fn d4_X0X1X2X3() {
         const d: usize = 4;
         let mut g: DecodingGraph = DecodingGraph::repitition(d);
         let errors = [true, true, true, true];
@@ -121,6 +122,41 @@ mod repitition_tests {
         let correction = [false, false, false, false];
         let flipped = g.logical_flipped(&errors, &correction);
         assert!(flipped); // Logical error
+    }
+
+    #[test]
+    pub fn is_boundary_v() {
+        for d in 2..=9 {
+            let g = DecodingGraph::repitition(d);
+            for k in 0..d-1 {
+                assert!(!g.is_boundary(k));
+            }
+            assert!(g.is_boundary(d-1));
+            assert!(g.is_boundary(d));
+        }
+    }
+
+    #[test]
+    pub fn structural() {
+        for d in 2..=9 {
+            let mut counts: Vec<usize> = vec![0; d + 1];
+            let g = DecodingGraph::repitition(d);
+            for [u, v] in &g.edges {
+                counts[*u as usize] += 1;
+                counts[*v as usize] += 1;
+            }
+            for (v, &v_deg) in counts.iter().enumerate() {
+                if g.is_boundary(v) {
+                    assert_eq!(v_deg, 1);
+                } else {
+                    assert_eq!(v_deg, 2);
+                }
+            }
+            assert_eq!(g.edges.len(), d);
+            assert_eq!(g.is_logical.len(), d);
+            assert_eq!(g.is_logical.iter().filter(|&&b| b).count(), 1);
+            assert_eq!(g.is_logical.iter().position(|&b| b), Some(0));
+        }
     }
 
 }
