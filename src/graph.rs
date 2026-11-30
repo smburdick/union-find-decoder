@@ -22,6 +22,37 @@ impl DecodingGraph {
         }
     }
 
+    pub fn planar(d: usize) -> Self {
+        let n_checks = d * (d - 1);
+        let n_qubits = (d - 1).pow(2) + d.pow(2);
+        let check = |r: usize, c: usize| -> u32 { (r * (d - 1) + c) as u32 }; // index of qubit at row/column
+        let left = |r: usize| -> u32 { (n_checks + r) as u32 }; // boundary
+        let right = |r: usize| -> u32 { (n_checks + d + r) as u32 }; // boundary
+
+        let mut edges: Vec<[u32; 2]> = Vec::with_capacity(n_qubits);
+        let mut is_logical: Vec<bool> = vec![false; n_qubits];
+        for r in 0..d {
+            // horizontal edges
+            edges.push([left(r), check(r, 0)]);
+            for k in 1..=d - 2 {
+                edges.push([check(r, k - 1), check(r, k) as u32]);
+            }
+            edges.push([check(r, d - 2), right(r)]);
+            is_logical[r * d] = true;
+        }
+        // vertical edges
+        for r in 0..d - 1 {
+            for c in 0..d - 1 {
+                edges.push([check(r, c), check(r + 1, c)]);
+            }
+        }
+        Self {
+            n_checks: n_checks,
+            is_logical: is_logical,
+            edges: edges,
+        }
+    }
+
     // Compute what the stabilizer measurement would report for given error set
     pub fn syndrome(&self, errors: &[bool]) -> Vec<bool> {
         // errors[q] is true if qubit q had an error
@@ -58,6 +89,50 @@ impl DecodingGraph {
             .map(|((&e, &c), &l)| (e ^ c) & l) // commute with logical operator
             .fold(false, |acc, b| acc ^ b) // odd parity means not a codeword
     }
+
+    pub fn dump(&self) {
+        let name = |x: u32| {
+            if self.is_boundary(x as usize) {
+                format!("b{x}")
+            } else {
+                format!("c{x}")
+            }
+        };
+        let n_boundary = self
+            .edges
+            .iter()
+            .flatten()
+            .filter(|&&v| self.is_boundary(v as usize))
+            .count();
+        println!(
+            "{} checks, {} boundary vertices, {} qubits",
+            self.n_checks,
+            n_boundary,
+            self.edges.len()
+        );
+        for (q, &[u, v]) in self.edges.iter().enumerate() {
+            let tag = if self.is_logical[q] {
+                "  <- logical"
+            } else {
+                ""
+            };
+            println!("q{q:<3} {:>4} -- {:<4}{tag}", name(u), name(v));
+        }
+    }
+}
+
+#[cfg(test)]
+mod planar_tests {
+    use super::*;
+    #[test]
+    fn structural() {
+        for d in 2..=6 {
+            let g: DecodingGraph = DecodingGraph::planar(d);
+            assert_eq!(g.edges.len(), d*d + (d-1)*(d-1));
+            assert_eq!(g.n_checks, d*(d - 1));
+            // TODO check degrees
+        }
+    }
 }
 
 #[cfg(test)]
@@ -65,7 +140,8 @@ mod repitition_tests {
     use super::*;
 
     #[test]
-    pub fn d5_X1X2() { // zero-based indexing for qubits/edges
+    fn d5_X1X2() {
+        // zero-based indexing for qubits/edges
         const d: usize = 5;
         let mut g: DecodingGraph = DecodingGraph::repitition(d);
         let errors = [false, true, true, false, false];
@@ -77,7 +153,7 @@ mod repitition_tests {
     }
 
     #[test]
-    pub fn d5_X0X4() {
+    fn d5_X0X4() {
         const d: usize = 5;
         let mut g: DecodingGraph = DecodingGraph::repitition(d);
         let errors = [true, false, false, false, true];
@@ -89,7 +165,7 @@ mod repitition_tests {
     }
 
     #[test]
-    pub fn d5_X0X1X2() {
+    fn d5_X0X1X2() {
         const d: usize = 5;
         let mut g: DecodingGraph = DecodingGraph::repitition(d);
         let errors = [true, true, true, false, false];
@@ -101,7 +177,7 @@ mod repitition_tests {
     }
 
     #[test]
-    pub fn d5_X0X1X2X3X4() {
+    fn d5_X0X1X2X3X4() {
         const d: usize = 5;
         let mut g: DecodingGraph = DecodingGraph::repitition(d);
         let errors = [true, true, true, true, true];
@@ -113,7 +189,7 @@ mod repitition_tests {
     }
 
     #[test]
-    pub fn d4_X0X1X2X3() {
+    fn d4_X0X1X2X3() {
         const d: usize = 4;
         let mut g: DecodingGraph = DecodingGraph::repitition(d);
         let errors = [true, true, true, true];
@@ -125,19 +201,19 @@ mod repitition_tests {
     }
 
     #[test]
-    pub fn is_boundary_v() {
+    fn is_boundary_v() {
         for d in 2..=9 {
             let g = DecodingGraph::repitition(d);
-            for k in 0..d-1 {
+            for k in 0..d - 1 {
                 assert!(!g.is_boundary(k));
             }
-            assert!(g.is_boundary(d-1));
+            assert!(g.is_boundary(d - 1));
             assert!(g.is_boundary(d));
         }
     }
 
     #[test]
-    pub fn structural() {
+    fn structural() {
         for d in 2..=9 {
             let mut counts: Vec<usize> = vec![0; d + 1];
             let g = DecodingGraph::repitition(d);
@@ -158,5 +234,4 @@ mod repitition_tests {
             assert_eq!(g.is_logical.iter().position(|&b| b), Some(0));
         }
     }
-
 }

@@ -1,3 +1,6 @@
 mod graph;
+use crate::graph::DecodingGraph;
 
-fn main() {}
+fn main() {
+
+}
